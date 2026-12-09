@@ -1,0 +1,14 @@
+Code Editor - BETA V 0.3
+
+ # Must be convenient.
+ # Must be offline.
+ # Must be interactive.
+ # Must be easy to use.
+ # Must have to style and design for aesthetic.
+ 
+Important Note:
+ - Im the only one that would possibly use this though i use github as a host i will allow anyone who wants to use my code editor but i will not take any actions of lost file from hardwork, this was especially designed to suit my developer style, i did not develop the code of this entirely as i used AI for the code logics as im lazy doing another side quests just to finish another project that i will use it for, credits to all AIs that i used.
+
+Credits:
+
+Apologies for my grammar (:

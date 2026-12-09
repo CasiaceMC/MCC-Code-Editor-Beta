@@ -1,0 +1,284 @@
+main.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minecraft Code Editor (Beta V2.3)</title>
+  <link rel="stylesheet" href="main.css?v=20260829" />
+  <style>html,body{background:#14161A;margin:0;}</style>
+</head>
+<body>
+
+  <div id="toolbar">
+    <!-- Files button -->
+    <button class="toolbar-btn-wide" id="btn-files" title="Files">Files</button>
+
+    <!-- Spacer pushes everything to the right -->
+    <div style="flex:1;"></div>
+
+    <!-- Error indicator -->
+    <div id="error-indicator" title="No errors">!</div>
+
+    <!-- Diagnose button — runs an on-demand full check (semantic +
+         syntax + suggestions) against just the active file, independent
+         of live syntax-only checking. Turns yellow-outlined via the
+         has-issues class when the last run found something. -->
+    <button class="toolbar-btn-wide" id="btn-diagnose" title="Run Diagnostics">Diagnose</button>
+
+    <!-- Separator -->
+    <div class="toolbar-separator"></div>
+
+    <!-- Find button -->
+    <button class="toolbar-btn-wide" id="btn-find" title="Find">Find</button>
+  </div>
+
+  <!-- Current file indicator -->
+  <div id="current-file-bar">
+    <span class="current-file-type hidden" id="current-file-type"></span><span class="current-file-dot hidden" id="current-file-dot">&bull;</span>
+    <span id="current-file-name">No File</span>
+  </div>
+
+  <!-- Find / Replace dropdown -->
+  <div id="find-dropdown">
+    <div class="find-row">
+      <input type="search" id="find-input" name="find-query" class="find-field" placeholder="Find" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <div class="find-row">
+      <input type="search" id="replace-input" name="replace-query" class="find-field" placeholder="Replace" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      <button class="find-replace-btn" id="btn-replace" title="Replace">-</button>
+    </div>
+  </div>
+
+  <!-- Diagnostics results panel — opens as a ~70%-height dropdown from the
+       top (same pattern as find-dropdown), read-only: tapping a result
+       does not jump to it, and tapping the empty strip below the panel
+       just closes it without focusing the editor. -->
+  <div id="diagnostics-overlay"></div>
+  <div id="diagnostics-panel">
+    <div id="diagnostics-panel-header">
+      <span id="diagnostics-panel-title">Diagnostics</span>
+      <span id="diagnostics-panel-filename"></span>
+    </div>
+    <div id="diagnostics-list">
+      <div id="diagnostics-empty-state">No issues found</div>
+    </div>
+  </div>
+
+  <!-- Find matches floating bubble -->
+  <div id="find-bubble">
+    <div id="find-bubble-arrow"></div>
+    <div id="find-bubble-inner">
+      <div class="find-bubble-top">
+        <span class="find-bubble-label">Matches</span>
+        <span class="find-bubble-close" id="find-bubble-close" title="Close">✕</span>
+      </div>
+      <div class="find-bubble-nav">
+        <span class="find-bubble-counter" id="find-bubble-counter">0/0</span>
+        <div style="flex:1;"></div>
+        <button class="find-nav-btn" id="find-nav-prev" title="Previous match">‹</button>
+        <button class="find-nav-btn" id="find-nav-next" title="Next match">›</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error bubble -->
+  <div id="error-bubble">
+    <!-- Arrow element (plain, no glow, behind panel) -->
+    <div id="error-bubble-arrow"></div>
+    <div id="error-bubble-inner">
+      <div class="error-bubble-top">
+        <div class="error-bubble-message" id="error-bubble-message"></div>
+        <span class="error-bubble-close" id="error-bubble-close">✕</span>
+      </div>
+      <div class="error-bubble-location" id="error-bubble-location"></div>
+      <div class="error-bubble-nav" id="error-bubble-nav" style="display:none;">
+        <div style="flex:1;"></div>
+        <span class="error-bubble-counter" id="error-bubble-counter"></span>
+        <button class="error-nav-btn" id="error-nav-prev" title="Previous error">‹</button>
+        <button class="error-nav-btn" id="error-nav-next" title="Next error">›</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Magnification panel — shows zoomed selected text while dragging handles -->
+  <div id="magnify-bubble">
+    <div id="magnify-bubble-arrow"></div>
+    <div id="magnify-bubble-inner">
+      <span id="magnify-bubble-text"></span>
+    </div>
+  </div>
+
+  <!-- Custom touch text-selection handles (mobile long-press + drag) -->
+  <div id="selection-handle-start" class="selection-handle">
+    <div class="selection-handle-stem"></div>
+    <div class="selection-handle-knob"></div>
+  </div>
+  <div id="selection-handle-end" class="selection-handle">
+    <div class="selection-handle-stem"></div>
+    <div class="selection-handle-knob"></div>
+  </div>
+
+  <!-- Context Menu -->
+  <div id="context-menu">
+    <div id="context-menu-items">
+      <button class="context-menu-item" id="ctx-copy">Copy</button>
+      <button class="context-menu-item" id="ctx-cut">Cut</button>
+      <div class="context-menu-separator"></div>
+      <button class="context-menu-item" id="ctx-select-all">Select All</button>
+      <button class="context-menu-item" id="ctx-select-bracket">Select Bracket</button>
+      <div class="context-menu-separator"></div>
+      <button class="context-menu-item" id="ctx-delete-all">Delete</button>
+    </div>
+  </div>
+
+  <!-- Keyboard-docked extra keys toolbar -->
+  <div id="keyboard-toolbar">
+    <button class="kb-toolbar-btn" id="btn-undo" title="Undo" disabled>↩</button>
+    <button class="kb-toolbar-btn" id="btn-redo" title="Redo" disabled>↪</button>
+    <div style="flex:1;"></div>
+    <button class="kb-toolbar-btn" id="kb-paste" title="Paste">Paste</button>
+    <button class="kb-toolbar-btn" id="kb-delete-selection" title="Delete Selection">Del Sel</button>
+    <button class="kb-toolbar-btn" id="kb-highlight" title="Highlight">Highlight</button>
+    <button class="kb-toolbar-btn" id="kb-format" title="Format">Format</button>
+  </div>
+
+  <!-- Files panel -->
+  <div id="files-overlay"></div>
+  <div id="files-panel">
+    <div id="files-panel-content">
+      <div id="files-panel-header">
+        <span id="files-panel-title">Files</span>
+        <div id="files-panel-header-actions">
+          <button class="toolbar-btn" id="btn-select-more" title="More" style="display:none;">&#8942;</button>
+          <button class="toolbar-btn" id="btn-test-export" title="Export Test World (.mcworld)">&#9654;</button>
+          <button class="toolbar-btn" id="btn-panel-more" title="More options">&#8942;</button>
+        </div>
+      </div>
+
+      <!-- Project name row — sits just below the panel header. The project
+           itself lives inside a real folder (acting as a "pseudo-root")
+           rather than at true parentPath:null, so this both names that
+           folder and lets it be renamed without digging into its own
+           "⋮" menu. -->
+      <div id="project-name-bar">
+        <span id="project-name-text">Project</span>
+        <button class="project-name-btn" id="btn-project-rename" title="Rename project">Change</button>
+      </div>
+
+      <input type="file" id="folder-import-input" webkitdirectory directory multiple class="visually-hidden">
+      <input type="file" id="file-import-input" multiple class="visually-hidden">
+      <div id="files-list">
+        <div id="files-empty-state">
+          <div id="files-empty-icon">&lt;/&gt;</div>
+          <div id="files-empty-text">No File</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Files panel "more" dropdown (top-right three-dot button) -->
+  <div id="panel-more-scrim"></div>
+  <div id="panel-more-menu">
+    <div class="file-options-sep"></div>
+    <button class="file-options-item" id="pm-import">Import</button>
+    <button class="file-options-item" id="pm-paste" style="display:none;">Paste</button>
+    <button class="file-options-item" id="pm-new-file">Create File</button>
+    <button class="file-options-item" id="pm-new-folder">Create Folder</button>
+    <div class="file-options-sep"></div>
+    <button class="file-options-item" id="pm-undo">Undo</button>
+    <button class="file-options-item" id="pm-redo">Redo</button>
+    <div class="file-options-sep"></div>
+    <button class="file-options-item danger" id="pm-delete-all">Delete All</button>
+  </div>
+
+  <!-- Selection-mode dropdown (word-only, same style as panel-more-menu) -->
+  <div id="select-mode-scrim"></div>
+  <div id="select-mode-menu">
+    <button class="file-options-item" id="sm-cancel">Cancel</button>
+    <div class="file-options-sep"></div>
+    <button class="file-options-item" id="sm-copy">Copy</button>
+    <button class="file-options-item" id="sm-cut">Cut</button>
+    <button class="file-options-item" id="sm-download">Download</button>
+    <div class="file-options-sep"></div>
+    <button class="file-options-item danger" id="sm-delete">Delete</button>
+  </div>
+
+  <div id="editor-container"></div>
+
+  <!-- Per-file/folder options dropdown -->
+  <div id="file-options-scrim"></div>
+  <div id="file-options-menu">
+    <div id="file-options-filename"></div>
+    <div class="file-options-sep" id="fo-sep-new"></div>
+    <button class="file-options-item" id="fo-new-file" style="display:none;">New File</button>
+    <button class="file-options-item" id="fo-new-folder" style="display:none;">New Folder</button>
+    <button class="file-options-item" id="fo-import-file" style="display:none;">Import File</button>
+    <button class="file-options-item" id="fo-set-default" style="display:none;">Set as Default</button>
+    <div class="file-options-sep"></div>
+    <button class="file-options-item danger" id="fo-delete">Delete</button>
+    <div class="file-options-sep"></div>
+    <button class="file-options-item" id="fo-paste" style="display:none;">Paste</button>
+    <button class="file-options-item" id="fo-copy">Copy</button>
+    <button class="file-options-item" id="fo-cut">Cut</button>
+    <button class="file-options-item" id="fo-download">Download</button>
+    <div class="file-options-sep"></div>
+    <button class="file-options-item" id="fo-select">Select</button>
+    <div class="file-options-sep"></div>
+    <button class="file-options-item" id="fo-rename">Rename</button>
+  </div>
+
+  <!-- Generic confirm dialog: delete warnings, replace-conflict prompts -->
+  <div id="confirm-overlay"></div>
+  <div id="confirm-dialog">
+    <div id="confirm-title"></div>
+    <div id="confirm-message"></div>
+    <div id="confirm-actions">
+      <button id="confirm-cancel-btn">Cancel</button>
+      <button id="confirm-ok-btn">Confirm</button>
+    </div>
+  </div>
+
+  <!-- Rename dialog -->
+  <div id="rename-overlay"></div>
+  <div id="rename-dialog">
+    <div id="rename-dialog-header">
+      <div id="rename-title">Rename File</div>
+      <button id="rename-close-btn" title="Close">&times;</button>
+    </div>
+    <input type="text" id="rename-input" name="rename-filename" class="find-field" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
+    <div id="rename-actions">
+      <button id="rename-ok-btn">Rename</button>
+    </div>
+  </div>
+
+  <!-- Shown over the editor whenever no file is currently loaded -->
+  <div id="no-file-state">
+    <div id="no-file-icon">&lt;/&gt;</div>
+    <div id="no-file-text">No File</div>
+  </div>
+
+  <div id="loading-overlay">
+    <div id="loading-spinner"></div>
+    <span id="loading-text">Loading editor…</span>
+  </div>
+
+  <script src="assets/monaco/min/vs/loader.js"></script>
+  <script src="assets/languages/javascript/jsCode-Helper.js?v=20260829"></script>
+  <script src="assets/languages/json/jsonCode-Helper.js?v=20260829"></script>
+  <script src="assets/languages/text/txt-Helper.js?v=20260829"></script>
+  <script src="storage.js?v=20260829"></script>
+  <script src="archiver/world-Archiver.js?v=20260829"></script>
+
+  <!-- Editor-side modules — each attaches itself to window and exposes an
+       init(monacoInstance, editorInstance) entry point that main.js's
+       boot() calls once the editor exists. All must load before main.js. -->
+  <script src="editor-overlays.js?v=20260829"></script>
+  <script src="touch-input.js?v=20260829"></script>
+  <script src="keyboard-toolbar.js?v=20260829"></script>
+  <script src="files-panel.js?v=20260829"></script>
+
+  <script src="main.js?v=20260829"></script>
+
+</body>
+</html>

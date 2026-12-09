@@ -1,0 +1,1916 @@
+
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  width: 100%;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+  background-color: #14161A;
+  color: #E8E3D8;
+}
+
+/* ── Toolbar ─────────────────────────────────────────────── */
+/* Fixed, not static — every other bar in this stack
+   (#current-file-bar top:36px, #diagnostics-panel top:64px,
+   #editor-container top:64px) is position:fixed/absolute and assumes
+   this toolbar is always exactly 36px tall at the very top of the
+   viewport. Leaving this one element unpinned (in normal document flow)
+   meant it could drift relative to everything else — on mobile,
+   anything that shifts scroll position or viewport height (the
+   browser's own address bar collapsing/expanding, keyboard-toolbar.js
+   resizing document.body to match visualViewport.height) could move
+   this static toolbar while the fixed bars around it stayed locked to
+   the viewport, landing them in the wrong place relative to it. This is
+   the real cause of the panel-vs-toolbar misalignment seen throughout
+   testing — pinning this the same way fixes the whole stack at once. */
+#toolbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 9100;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 10px;
+  background-color: #1C1F26;
+  border-bottom: 1px solid #2A2D35;
+  box-sizing: border-box;
+  gap: 4px;
+}
+
+/* ── Toolbar buttons (undo, redo, and all future btns) ───── */
+.toolbar-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  outline: none;
+  background: #23262E;
+  color: #6B7280;
+  font-size: 15px;
+  border-radius: 2px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s, color 0.15s;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.toolbar-btn:hover {
+  background: #2A2D35;
+  color: #D2D4E2;
+}
+
+.toolbar-btn:focus {
+  outline: none;
+}
+
+.toolbar-btn:active {
+  background: #32363F;
+  color: #D2D4E2;
+}
+
+.toolbar-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* Danger variant — used for destructive toolbar actions like "delete all". */
+.toolbar-btn.danger-btn {
+  color: #8C6B6B;
+}
+
+.toolbar-btn.danger-btn:hover {
+  background: #FF444422;
+  color: #FF7070;
+}
+
+.toolbar-btn.danger-btn:active {
+  background: #FF444440;
+  color: #FF8C8C;
+}
+
+/* ── Toolbar separator ───────────────────────────────────── */
+.toolbar-separator {
+  width: 1px;
+  height: 20px;
+  background: #2A2D35;
+  margin: 0 5px;
+  flex-shrink: 0;
+}
+
+/* ── Error indicator ─────────────────────────────────────── */
+#error-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  outline: none;
+  background: #23262E;
+  font-size: 13px;
+  font-weight: 700;
+  color: #6B7280;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.15s;
+  border-radius: 2px;
+  box-shadow: none;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#error-indicator.has-errors {
+  color: #FF5555;
+  box-shadow: 0 0 0 0.5px #FF5555;
+}
+
+#error-indicator:hover {
+  background: #2A2D35;
+}
+
+/* ── Error bubble wrapper ────────────────────────────────── */
+#error-bubble {
+  position: fixed;
+  z-index: 9000;
+  display: none;
+  flex-direction: column;
+  background: transparent;
+  border: none;
+  pointer-events: none;
+}
+
+#error-bubble.visible {
+  display: flex;
+}
+
+#error-bubble-close,
+.error-nav-btn {
+  pointer-events: auto;
+}
+
+#error-bubble-arrow {
+  position: absolute;
+  bottom: 0px;
+  left: 14px;
+  width: 0;
+  height: 0;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-top: 10px solid #FF4444;
+  z-index: -1;
+  filter: none;
+  box-shadow: none;
+  transform: translateX(-50%);
+}
+
+#error-bubble-inner {
+  background: #1C1F26;
+  border: 1px solid #FF444455;
+  border-radius: 2px;
+  padding: 8px 10px 7px 10px;
+  box-sizing: border-box;
+  min-width: 200px;
+  max-width: 290px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  box-shadow: 0 4px 20px #00000088;
+  position: relative;
+  z-index: 1;
+}
+
+.error-bubble-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.error-bubble-message {
+  font-size: 11px;
+  color: #D2D4E2;
+  line-height: 1.45;
+  word-break: break-word;
+  flex: 1;
+}
+
+.error-bubble-location {
+  font-size: 10px;
+  color: #6B7280;
+  font-family: 'Courier New', monospace;
+}
+
+.error-bubble-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 1px;
+}
+
+.error-bubble-counter {
+  font-size: 10px;
+  color: #6B7280;
+  margin-right: 2px;
+}
+
+.error-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  background: #23262E;
+  border: 1px solid #2A2D35;
+  border-radius: 2px;
+  color: #D2D4E2;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.12s;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+
+.error-nav-btn:hover {
+  background: #2A2D35;
+}
+
+.error-bubble-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  font-size: 11px;
+  color: #6B7280;
+  cursor: pointer;
+  border-radius: 2px;
+  flex-shrink: 0;
+  transition: color 0.12s;
+  -webkit-tap-highlight-color: transparent;
+  line-height: 1;
+}
+
+.error-bubble-close:hover {
+  color: #FF7070;
+}
+
+/* ── Editor container ────────────────────────────────────── */
+#editor-container {
+  position: absolute;
+  top: 64px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+/* ── No file loaded state (over the editor) ──────────────── */
+#no-file-state {
+  position: absolute;
+  top: 64px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  pointer-events: none;
+}
+
+#no-file-state.hidden {
+  display: none;
+}
+
+#no-file-icon {
+  font-size: 40px;
+  font-weight: 700;
+  color: #2A2D35;
+  font-family: 'Courier New', monospace;
+}
+
+#no-file-text {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #3A3F4A;
+}
+
+/* ── Accessible-but-invisible file input trigger ─────────── */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── Loading overlay ─────────────────────────────────────── */
+#loading-overlay {
+  position: absolute;
+  top: 64px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background-color: #14161A;
+  z-index: 10;
+  transition: opacity 0.25s ease-out;
+}
+
+#loading-overlay.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#loading-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid #2A2D35;
+  border-top-color: #9D80FF;
+  border-radius: 50%;
+  animation: mineral-spin 0.7s linear infinite;
+}
+
+#loading-text {
+  font-size: 13px;
+  color: #8C9199;
+}
+
+@keyframes mineral-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── Archiver loading overlay (.mcworld export) ──────────────────────── */
+/* A separate element from #loading-overlay — created dynamically by
+   world-Archiver.js — with its own typing-code animation instead of a
+   spinner, but the same dark full-screen aesthetic. */
+#archiver-loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background-color: #14161Ae6;
+}
+
+#archiver-loading-overlay.visible {
+  display: flex;
+}
+
+#archiver-loading-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 82%;
+  max-width: 360px;
+}
+
+#archiver-typing-code {
+  width: 100%;
+  height: 168px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 14px 16px;
+  overflow: hidden;
+  background: #1C1F26;
+  border: 1px solid #2A2D35;
+  border-radius: 2px;
+  color: #9D80FF;
+  font-family: 'Courier New', monospace;
+  font-size: 11.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+#archiver-loading-label {
+  font-size: 12px;
+  color: #8C9199;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+}
+
+/* Sits just below the typing-code panel, aligned to its right edge rather
+   than centered — actually aborts the in-flight export (see
+   cancelExport() in world-Archiver.js), not just a visual dismiss. */
+#archiver-cancel-row {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+#archiver-cancel-btn {
+  height: 30px;
+  padding: 0 16px;
+  border: none;
+  outline: none;
+  background: #23262E;
+  color: #D2D4E2;
+  font-size: 12px;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+  border-radius: 2px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#archiver-cancel-btn:hover {
+  background: #2A2D35;
+}
+
+#archiver-cancel-btn:active {
+  background: #32363F;
+}
+
+/* ════════════════════════════════════════════════════════════
+   Monaco widget theming
+   ════════════════════════════════════════════════════════════ */
+
+/* Gutter code-folding arrows default to a tiny hit target that's genuinely
+   hard to land a finger on — this enlarges both the glyph and the
+   clickable area around it (negative margin offsets the added padding so
+   it doesn't push surrounding gutter content around). */
+.monaco-editor .margin-view-overlays .codicon-folding-collapsed,
+.monaco-editor .margin-view-overlays .codicon-folding-expanded {
+  font-size: 19px !important;
+  padding: 5px !important;
+  margin: -5px !important;
+}
+
+/* Widens the dead-zone between the fold-icon column and the actual code
+   content, and marks that boundary with a faint separator line — a tap
+   that lands ambiguously close to the edge of the fold icon is much less
+   likely to also register as a tap inside the code area (or vice versa)
+   once there's real horizontal distance between the two, rather than them
+   sitting flush against each other. Note: this widens the gutter
+   visually/functionally as far as CSS box layout goes; Monaco's own
+   computed content offset (lineDecorationsWidth) is a separate, editor-
+   option-level concern this doesn't touch. */
+.monaco-editor .margin {
+  padding-right: 6px !important;
+  border-right: 1px solid #2A2D3580 !important;
+  box-sizing: content-box !important;
+}
+
+.monaco-editor .sticky-widget {
+  background: #14161A !important;
+  border-bottom: 1px solid #2A2D35 !important;
+  box-shadow: 0 6px 10px -6px #000000AA !important;
+}
+
+.monaco-editor .sticky-widget .sticky-line-number,
+.monaco-editor .sticky-widget .sticky-line-content {
+  background: transparent !important;
+}
+
+.monaco-editor .sticky-widget .sticky-line-content:hover {
+  background: #1C1F26 !important;
+}
+
+/* Quick Fix lightbulb — swapped from Monaco's default solid yellow glyph
+   to the app's own accent color on a small semi-transparent rounded
+   backing, matching the same #1C1F2699-style panel treatment used
+   elsewhere (find bubble, error bubble, dropdowns) rather than looking
+   like an unstyled stock widget. */
+.monaco-editor .lightbulb-glyph,
+.monaco-editor .codicon-lightbulb,
+.monaco-editor .codicon-lightbulb-autofix {
+  color: #9D80FF !important;
+  background: #1C1F2699 !important;
+  border-radius: 3px !important;
+}
+
+.monaco-editor .margin-view-overlays .codicon-lightbulb,
+.monaco-editor .margin-view-overlays .codicon-lightbulb-autofix {
+  padding: 2px !important;
+  margin: -2px !important;
+}
+
+.monaco-editor .suggest-widget {
+  background: #1C1F26 !important;
+  border: 1px solid #2A2D35 !important;
+  border-radius: 2px !important;
+  box-shadow: 0 4px 24px #00000088 !important;
+}
+
+.monaco-editor .suggest-widget .monaco-list .monaco-list-row.focused,
+.monaco-editor .suggest-widget .monaco-list .monaco-list-row:hover {
+  background: #23262E !important;
+}
+
+.monaco-editor .suggest-widget .monaco-list .monaco-list-row.selected {
+  background: #9566FF22 !important;
+}
+
+.monaco-editor .suggest-widget .monaco-list-row.focused,
+.monaco-editor .suggest-widget .monaco-list-row.selected,
+.monaco-editor .suggest-widget .monaco-list:focus .monaco-list-row.focused {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Suggestion kind icons: Monaco's codicon glyphs fall back to
+   `color: inherit` when no kind-specific color is set, so on a focused
+   row they pick up the row's own (near-white) text color and lose their
+   distinguishing color entirely. Pinning an explicit color per kind here
+   — rather than letting it inherit — always wins over inheritance
+   regardless of row/focus state, so icons stay visible and distinct. */
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-method,
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-function {
+  color: #B180D7 !important;
+}
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-class,
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-struct {
+  color: #EE9D28 !important;
+}
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-interface {
+  color: #75BEFF !important;
+}
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-variable,
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-field,
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-property {
+  color: #75BEFF !important;
+}
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-module,
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-namespace {
+  color: #EE9D28 !important;
+}
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-enum,
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-enum-member {
+  color: #EE9D28 !important;
+}
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-keyword {
+  color: #D18616 !important;
+}
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-snippet {
+  color: #75BEFF !important;
+}
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-event {
+  color: #EE9D28 !important;
+}
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-constant {
+  color: #CC7832 !important;
+}
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-operator,
+.monaco-editor .suggest-widget .monaco-list-row .codicon-symbol-typeparameter {
+  color: #75BEFF !important;
+}
+
+.monaco-editor .suggest-widget .details {
+  background: #14161A !important;
+  border-left: 1px solid #2A2D35 !important;
+}
+
+.monaco-editor .suggest-widget .details a {
+  color: #84E0D3 !important;
+}
+
+.monaco-editor .monaco-hover {
+  background: #1C1F26 !important;
+  border: 1px solid #2A2D35 !important;
+  border-radius: 2px !important;
+  box-shadow: 0 4px 20px #00000088 !important;
+  color: #B2B8CE !important;
+  pointer-events: none !important;
+}
+
+.monaco-editor .monaco-hover .hover-row {
+  border-bottom: 1px solid #23262E !important;
+}
+
+.monaco-editor .monaco-hover .hover-row:last-child {
+  border-bottom: none !important;
+}
+
+.monaco-editor .monaco-hover .monaco-tokenized-source {
+  color: #EAFCC9 !important;
+}
+
+.monaco-editor .monaco-hover p,
+.monaco-editor .monaco-hover .markdown-hover p {
+  color: #B2B8CE !important;
+}
+
+.monaco-editor .monaco-hover a {
+  color: #84E0D3 !important;
+}
+
+.monaco-editor .monaco-hover code {
+  background: #23262E !important;
+  color: #EAFCC9 !important;
+  border-radius: 2px !important;
+  padding: 0 3px !important;
+}
+
+.monaco-editor .parameter-hints-widget {
+  background: #1C1F26 !important;
+  border: 1px solid #2A2D35 !important;
+  border-radius: 2px !important;
+  box-shadow: 0 4px 20px #00000088 !important;
+  pointer-events: none !important;
+}
+
+.monaco-editor .parameter-hints-widget .signature {
+  color: #B2B8CE !important;
+  padding: 6px 10px !important;
+}
+
+.monaco-editor .parameter-hints-widget .parameter.active {
+  color: #EAFCC9 !important;
+  font-weight: 600 !important;
+}
+
+.monaco-editor .parameter-hints-widget .documentation {
+  border-top: 1px solid #23262E !important;
+  color: #8C9199 !important;
+  padding: 6px 10px !important;
+  font-size: 11px !important;
+}
+
+.monaco-menu .monaco-action-bar.vertical {
+  background: #1C1F26 !important;
+  border: 1px solid #2A2D35 !important;
+  border-radius: 2px !important;
+  box-shadow: 0 4px 20px #00000088 !important;
+}
+
+.monaco-menu .action-item .action-label {
+  color: #B2B8CE !important;
+  font-size: 12px !important;
+}
+
+.monaco-menu .action-item:hover .action-label,
+.monaco-menu .action-item.focused .action-label {
+  background: #23262E !important;
+  color: #D2D4E2 !important;
+}
+
+.monaco-editor .suggest-widget .monaco-sash,
+.monaco-editor .suggest-widget .monaco-sash.active {
+  background: transparent !important;
+}
+
+.monaco-editor .suggest-widget .scrollbar .slider,
+.monaco-editor .monaco-hover .scrollbar .slider {
+  background: #2A2D35 !important;
+  border-radius: 2px !important;
+}
+
+/* ── Custom touch text-selection handles ─────────────────── */
+/* Monaco has no built-in long-press-to-select-and-drag gesture on mobile,
+   so this is a from-scratch replacement: teardrop-shaped handles anchored
+   to the current selection's start/end, draggable independently to
+   extend/shrink the range — same visual language as native Android/iOS
+   text selection. */
+.selection-handle {
+  position: fixed;
+  z-index: 9200;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.selection-handle.visible {
+  display: flex;
+}
+
+.selection-handle-stem {
+  width: 2px;
+  flex-shrink: 0;
+  background: #9566FF;
+  pointer-events: none;
+}
+
+.selection-handle-knob {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: -2px;
+  border-radius: 50%;
+  background: #9566FF;
+  box-shadow: 0 2px 6px #00000066;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ── Context Menu (Double Tap) ───────────────────────────── */
+#context-menu {
+  position: fixed;
+  display: none;
+  z-index: 11000;
+  background: #1C1F2699;
+  border-radius: 2px;
+  padding: 10px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#context-menu.visible {
+  display: flex;
+}
+
+#context-menu-items {
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+  align-items: center;
+}
+
+.context-menu-item {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.12s;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+  padding: 3px 6px;
+  color: #E8E3D8;
+  font-size: 11px;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.context-menu-item:hover {
+  transform: scale(1.05);
+  color: #D2D4E2;
+}
+
+.context-menu-item:active {
+  transform: scale(0.95);
+}
+
+#ctx-delete-all {
+  color: #FF4444;
+}
+
+#ctx-delete-all:hover {
+  color: #FF6666;
+}
+
+.context-menu-separator {
+  width: 1px;
+  height: 14px;
+  background: #2A2D35;
+  flex-shrink: 0;
+}
+
+/* ── Find button (top toolbar) ───────────────────────────── */
+.toolbar-btn-wide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  padding: 0 16px;
+  border: none;
+  outline: none;
+  background: #23262E;
+  color: #6B7280;
+  font-size: 12px;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+  border-radius: 2px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s, color 0.15s;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.toolbar-btn-wide:hover {
+  background: #2A2D35;
+  color: #D2D4E2;
+}
+
+.toolbar-btn-wide:active,
+.toolbar-btn-wide.active {
+  background: #32363F;
+  color: #D2D4E2;
+}
+
+/* ── Find / Replace dropdown ─────────────────────────────── */
+#find-dropdown {
+  position: fixed;
+  top: 64px;
+  left: 0;
+  right: 0;
+  z-index: 9500;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background-color: #1C1F2699;
+  box-sizing: border-box;
+}
+
+#find-dropdown.visible {
+  display: flex;
+}
+
+/* ── Diagnostics results panel ───────────────────────────── */
+/* Full-screen tap-outside-to-dismiss layer, same pattern as
+   #files-overlay — transparent rather than darkening the whole screen,
+   since the panel itself already reads clearly against the editor. */
+#diagnostics-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9400;
+  background: transparent;
+  display: none;
+}
+
+#diagnostics-overlay.visible {
+  display: block;
+}
+
+/* Opens as a dropdown from the top (below the toolbar + current-file
+   bar), leaving a visible strip below to tap and dismiss. No box-shadow —
+   removed per standing preference (avoid box-shadow unless explicitly
+   asked for). Shown/hidden via a hard display:none/flex toggle, not a
+   transform-based slide — the transform version was tried again after
+   pinning #toolbar, but the misalignment came back, so this reverts to
+   the version with no animation but no positioning math to get wrong. */
+#diagnostics-panel {
+  position: fixed;
+  top: 64px;
+  left: 0;
+  right: 0;
+  height: 52vh;
+  height: 52dvh;
+  z-index: 9500;
+  display: none;
+  flex-direction: column;
+  background-color: #14161ACC;
+  border-bottom: 1px solid #2A2D35;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+#diagnostics-panel.visible {
+  display: flex;
+}
+
+#diagnostics-panel-header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 12px 14px 10px 14px;
+  border-bottom: 1px solid #2A2D35;
+  flex-shrink: 0;
+}
+
+#diagnostics-panel-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #E8E3D8;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+}
+
+#diagnostics-panel-filename {
+  font-size: 11px;
+  color: #6B7280;
+  font-family: 'Courier New', monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#diagnostics-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+#diagnostics-empty-state {
+  padding: 24px 14px;
+  font-size: 12px;
+  color: #6B7280;
+  text-align: center;
+}
+
+.diagnostic-item {
+  padding: 10px 14px;
+  border-bottom: 1px solid #1F2229;
+}
+
+.diagnostic-location {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #6B7280;
+  font-family: 'Courier New', monospace;
+  margin-bottom: 3px;
+}
+
+.diagnostic-item.severity-error .diagnostic-location {
+  color: #FF7070;
+}
+
+.diagnostic-item.severity-warning .diagnostic-location {
+  color: #E8D44D;
+}
+
+.diagnostic-message {
+  font-size: 12px;
+  color: #D2D4E2;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.find-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.find-field {
+  flex: 1;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #2A2D35;
+  border-radius: 2px;
+  background: #23262E99;
+  color: #E8E3D8;
+  font-size: 12px;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+  outline: none;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.find-field::-webkit-search-decoration,
+.find-field::-webkit-search-cancel-button,
+.find-field::-webkit-search-results-button,
+.find-field::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+}
+
+.find-field::placeholder {
+  color: #6B7280;
+}
+
+.find-replace-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border: none;
+  outline: none;
+  background: #23262E;
+  color: #D2D4E2;
+  font-size: 16px;
+  font-weight: 700;
+  border-radius: 2px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.find-replace-btn:hover {
+  background: #2A2D35;
+}
+
+.find-replace-btn:active {
+  background: #32363F;
+}
+
+/* ── Find matches floating bubble ────────────────────────── */
+#find-bubble {
+  position: fixed;
+  z-index: 9600;
+  display: none;
+  flex-direction: column;
+  background: transparent;
+  border: none;
+  pointer-events: none;
+}
+
+#find-bubble.visible {
+  display: flex;
+}
+
+#find-bubble-close,
+.find-nav-btn {
+  pointer-events: auto;
+}
+
+#find-bubble-arrow {
+  position: absolute;
+  bottom: 0px;
+  left: 14px;
+  width: 0;
+  height: 0;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-top: 10px solid #9D80FF;
+  z-index: -1;
+  filter: none;
+  box-shadow: none;
+  transform: translateX(-50%);
+}
+
+#find-bubble-inner {
+  background: #1C1F26;
+  border: 1px solid #9D80FF55;
+  border-radius: 2px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  box-shadow: 0 4px 20px #00000088;
+  position: relative;
+  z-index: 1;
+}
+
+.find-bubble-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.find-bubble-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6B7280;
+  flex: 1;
+}
+
+.find-bubble-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.find-bubble-counter {
+  font-size: 13px;
+  color: #9D80FF;
+  font-family: 'Courier New', monospace;
+  white-space: nowrap;
+}
+
+.find-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  background: #23262E;
+  border: 1px solid #9D80FF55;
+  border-radius: 2px;
+  color: #D2D4E2;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.12s;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+
+.find-nav-btn:hover {
+  background: #2A2D35;
+}
+
+.find-bubble-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  font-size: 12px;
+  color: #6B7280;
+  cursor: pointer;
+  border-radius: 2px;
+  flex-shrink: 0;
+  transition: color 0.12s;
+  -webkit-tap-highlight-color: transparent;
+  line-height: 1;
+}
+
+.find-bubble-close:hover {
+  color: #B49BFF;
+}
+
+/* ── Magnification bubble ────────────────────────────────── */
+#magnify-bubble {
+  position: fixed;
+  z-index: 9700;
+  display: none;
+  flex-direction: column;
+  background: transparent;
+  border: none;
+  pointer-events: none;
+}
+
+#magnify-bubble.visible {
+  display: flex;
+}
+
+#magnify-bubble-arrow {
+  position: absolute;
+  bottom: 0px;
+  left: 14px;
+  width: 0;
+  height: 0;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-top: 10px solid #9D80FFCC;
+  z-index: -1;
+  filter: none;
+  box-shadow: none;
+  transform: translateX(-50%);
+}
+
+#magnify-bubble-inner {
+  background: #1C1F26F2;
+  border: none;
+  border-radius: 2px;
+  padding: 10px 14px;
+  box-sizing: border-box;
+  max-width: 320px;
+  display: flex;
+  box-shadow: 0 4px 20px #00000088;
+  position: relative;
+  z-index: 1;
+}
+
+#magnify-bubble-text {
+  font-family: 'Courier New', monospace;
+  font-size: 20px;
+  color: #D2D4E2;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+/* ── Highlight comment decoration ────────────────────────── */
+.highlight-line-decoration {
+  background-color: #E8E2F999;
+  color: #3A2E5C;
+}
+
+.highlight-marker-decoration {
+  color: #9D80FF;
+  cursor: pointer;
+}
+
+/* ── Files panel ──────────────────────────────────────────── */
+#files-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 12000;
+  background: rgba(0, 0, 0, 0.6);
+  display: none;
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+
+#files-overlay.visible {
+  display: block;
+  opacity: 1;
+}
+
+#files-panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 62%;
+  min-width: 200px;
+  max-width: 84vw;
+  z-index: 12500;
+  background: #14161A;
+  border-right: 1px solid #3A3F4A;
+  box-shadow: 4px 0 24px #00000099;
+  display: flex;
+  flex-direction: row;
+  transform: translateX(-100%);
+  transition: transform 0.2s ease-out;
+  box-sizing: border-box;
+}
+
+#files-panel.visible {
+  transform: translateX(0);
+}
+
+#files-panel-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#files-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  padding: 0 10px 0 14px;
+  border-bottom: 1px solid #2A2D35;
+  flex-shrink: 0;
+}
+
+#files-panel-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#files-panel-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6B7280;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+}
+
+/* ── Project name row ─────────────────────────────────────── */
+/* Sits directly below the panel header, above the file input triggers
+   and the tree itself — names the real folder acting as the project's
+   pseudo-root, with an inline text button to rename it. */
+#project-name-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  padding: 0 10px 0 14px;
+  border-bottom: 1px solid #2A2D35;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+#project-name-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #D2D4E2;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-name-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 24px;
+  padding: 0 10px;
+  margin-left: 8px;
+  border: none;
+  outline: none;
+  background: #23262E;
+  color: #9D80FF;
+  font-size: 11px;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+  border-radius: 2px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s, color 0.15s;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.project-name-btn:hover {
+  background: #2A2D35;
+  color: #B49BFF;
+}
+
+.project-name-btn:active {
+  background: #32363F;
+}
+
+#files-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  min-height: 160px;
+}
+
+#files-empty-icon {
+  font-size: 30px;
+  font-weight: 700;
+  color: #3A3F4A;
+  font-family: 'Courier New', monospace;
+}
+
+#files-empty-text {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4A4F5A;
+}
+
+#files-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 42px;
+  padding: 0 8px 0 4px;
+  border-left: 2px solid transparent;
+  border-bottom: 1px solid #1F2229;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.file-text-block {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.file-type-label {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1;
+}
+
+.file-type-label-js {
+  color: #E8D44D;
+}
+
+.file-type-label-json {
+  color: #B49BFF;
+}
+
+.file-type-label-txt {
+  color: #8C9199;
+}
+
+/* Shown only while a manifest.json is genuinely ambiguous (another
+   same-type manifest exists elsewhere) AND currently marked default for
+   its type — see isManifestTypeAmbiguous/isManifestDefault in
+   files-panel.js. Sits as its own line under the filename, same column
+   as the JS/JSON type label above it. */
+.file-default-badge {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  color: #84E0D3;
+}
+
+/* ── Tree indent guides ──────────────────────────────────── */
+/* One of these per ancestor folder, rendered before the icon/name. Because
+   every row is the same height, a border-left at the same horizontal
+   offset lines up seamlessly between a folder row and all of its
+   descendant rows below it, forming a continuous vertical guide line down
+   through the whole branch — same visual language as a desktop file
+   explorer's tree lines. */
+.tree-indent {
+  width: 14px;
+  height: 100%;
+  flex-shrink: 0;
+  border-left: 1px solid #2A2D35;
+  box-sizing: border-box;
+}
+
+.tree-indent.last-child {
+  border-left: 1px solid #2A2D35;
+  height: 50%;
+  align-self: flex-start;
+}
+
+.folder-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  color: #6B7280;
+  font-size: 9px;
+  transition: transform 0.12s;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.folder-toggle.expanded {
+  transform: rotate(90deg);
+}
+
+.file-item.is-folder .file-name {
+  color: #E8E3D8;
+  font-weight: 700;
+}
+
+.file-item:hover,
+.file-item:active {
+  background: #1C1F26;
+}
+
+.file-item.active {
+  background: #1C1F26;
+  border-left-color: #9566FF;
+}
+
+.file-item.dragging {
+  position: relative;
+  z-index: 20;
+  background: #23262E;
+  border-left-color: #9566FF;
+  box-shadow: 0 8px 20px #000000AA;
+  transition: none;
+}
+
+.file-item.active .file-name {
+  color: #E8E3D8;
+}
+
+.file-item.selected {
+  background: #1C1F26;
+  border-left-color: #84E0D3;
+}
+
+.file-select-dot {
+  display: none;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.5px solid #4A4F5A;
+  box-sizing: border-box;
+}
+
+.file-item.select-mode .file-select-dot {
+  display: block;
+}
+
+.file-item.select-mode .file-options-btn {
+  display: none;
+}
+
+.file-item.selected .file-select-dot {
+  background: #84E0D3;
+  border-color: #84E0D3;
+}
+
+.file-options-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #4A4F5A;
+  font-size: 14px;
+  line-height: 1;
+  border-radius: 2px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.12s, color 0.12s;
+  user-select: none;
+  -webkit-user-select: none;
+  margin-left: auto;
+}
+
+.file-options-btn:hover,
+.file-options-btn:active {
+  background: #23262E;
+  color: #B2B8CE;
+}
+
+.current-file-type {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.current-file-dot {
+  font-size: 8px;
+  line-height: 1;
+}
+
+.current-file-type.hidden,
+.current-file-dot.hidden {
+  display: none;
+}
+
+.file-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 10.5px;
+  color: #B2B8CE;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Per-file options dropdown ───────────────────────────── */
+#file-options-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 12999;
+  background: transparent;
+  display: none;
+}
+
+#file-options-scrim.visible {
+  display: block;
+}
+
+#file-options-menu {
+  position: fixed;
+  display: none;
+  flex-direction: column;
+  z-index: 13000;
+  min-width: 160px;
+  background: #1C1F26;
+  border: 1px solid #2A2D35;
+  border-radius: 2px;
+  padding: 4px;
+}
+
+#file-options-menu.visible {
+  display: flex;
+}
+
+#file-options-filename {
+  padding: 8px 10px 6px 10px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #6B7280;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Files panel "more" dropdown + import sub-choice + select-mode
+       dropdown ─────────────────────────────────────────────────────── */
+#panel-more-scrim,
+#import-choice-scrim,
+#select-mode-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 12999;
+  background: transparent;
+  display: none;
+}
+
+#panel-more-scrim.visible,
+#import-choice-scrim.visible,
+#select-mode-scrim.visible {
+  display: block;
+}
+
+#panel-more-menu,
+#import-choice-menu,
+#select-mode-menu {
+  position: fixed;
+  display: none;
+  flex-direction: column;
+  z-index: 13000;
+  min-width: 170px;
+  background: #1C1F2699;
+  border: 1px solid #2A2D35;
+  border-radius: 2px;
+  padding: 4px;
+}
+
+#panel-more-menu.visible,
+#import-choice-menu.visible,
+#select-mode-menu.visible {
+  display: flex;
+}
+
+.file-options-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: #2A2D35;
+}
+
+.file-options-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #D2D4E2;
+  font-size: 12px;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+  border-radius: 2px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.file-options-item:hover,
+.file-options-item:active {
+  background: #23262E;
+}
+
+.file-options-item.danger {
+  color: #FF7070;
+}
+
+/* ── Generic confirm dialog ──────────────────────────────── */
+#confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 13500;
+  background: rgba(0, 0, 0, 0.6);
+  display: none;
+}
+
+#confirm-overlay.visible {
+  display: block;
+}
+
+#rename-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 13500;
+  background: transparent;
+  display: none;
+}
+
+#rename-overlay.visible {
+  display: block;
+}
+
+#confirm-dialog {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 14000;
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+  width: 82%;
+  max-width: 320px;
+  background: #1C1F26;
+  border: 1px solid #2A2D35;
+  border-radius: 2px;
+  padding: 16px;
+}
+
+#confirm-dialog.visible {
+  display: flex;
+}
+
+#rename-dialog {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translateX(-50%);
+  z-index: 14000;
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+  width: 86%;
+  max-width: 340px;
+  background: #1C1F2699;
+  border: 1px solid #2A2D35;
+  border-radius: 2px;
+  padding: 18px;
+}
+
+#rename-dialog.visible {
+  display: flex;
+}
+
+#confirm-title,
+#rename-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #E8E3D8;
+}
+
+#rename-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#rename-close-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #6B7280;
+  font-size: 16px;
+  line-height: 1;
+  border-radius: 2px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#rename-close-btn:hover,
+#rename-close-btn:active {
+  background: #23262E;
+  color: #D2D4E2;
+}
+
+#confirm-message {
+  font-size: 12px;
+  color: #B2B8CE;
+  line-height: 1.5;
+}
+
+#confirm-actions,
+#rename-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+#confirm-cancel-btn,
+#confirm-ok-btn,
+#rename-cancel-btn,
+#rename-ok-btn {
+  height: 30px;
+  padding: 0 14px;
+  border: none;
+  outline: none;
+  background: #23262E;
+  color: #D2D4E2;
+  font-size: 12px;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+  border-radius: 2px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#confirm-cancel-btn:hover,
+#rename-cancel-btn:hover {
+  background: #2A2D35;
+}
+
+#confirm-ok-btn,
+#rename-ok-btn {
+  background: #9566FF33;
+  color: #C9B8FF;
+}
+
+#confirm-ok-btn:hover,
+#rename-ok-btn:hover {
+  background: #9566FF55;
+}
+
+#confirm-ok-btn.danger {
+  background: #FF444433;
+  color: #FF9494;
+}
+
+#confirm-ok-btn.danger:hover {
+  background: #FF444455;
+}
+
+#rename-input {
+  width: 100%;
+  box-sizing: border-box !important;
+  height: 72px !important;
+  padding: 12px 16px !important;
+  font-size: 13px !important;
+  background: #14161A;
+  border: 1px solid #3A3F4A;
+  border-radius: 2px;
+  color: #E8E3D8;
+  outline: none;
+}
+
+/* ── Current file indicator bar ──────────────────────────── */
+#current-file-bar {
+  position: fixed;
+  top: 36px;
+  left: 0;
+  right: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 10px;
+  background-color: #1C1F2699;
+  box-sizing: border-box;
+}
+
+#current-file-name {
+  font-size: 11.5px;
+  color: #6B7280;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+}
+
+/* ── Keyboard-docked extra keys toolbar ──────────────────── */
+#keyboard-toolbar {
+  position: fixed;
+  z-index: 10500;
+  display: none;
+  align-items: center;
+  height: 48px;
+  padding: 0 10px;
+  background-color: #1C1F2699;
+  box-sizing: border-box;
+  gap: 6px;
+}
+
+#keyboard-toolbar.visible {
+  display: flex;
+}
+
+.kb-toolbar-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 16px;
+  border: none;
+  outline: none;
+  background: #23262E99;
+  color: #D2D4E2;
+  font-size: 13px;
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+  border-radius: 2px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s, color 0.15s;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.kb-toolbar-btn:hover {
+  background: #2A2D35;
+}
+
+.kb-toolbar-btn:active {
+  background: #32363F;
+}
