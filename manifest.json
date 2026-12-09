@@ -1,7 +1,7 @@
 {
   "name": "MCC Code Editor (Beta)",
   "short_name": "MCC CE",
-  "start_url": "main.html",
+  "start_url": "/index.html",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#ffffff",
