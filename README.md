@@ -17,3 +17,5 @@ You are free to use and modify my code in your own projects, just remember to gi
 ## Disclaimer
 
 If any design details or features look similar to another project, it is purely a coincidence or inspiration. I never intend to copy or steal anyone's work, and I respect creators' efforts—if anything appears too close, I apologize for it.
+
+This project is provided for general open-source and educational use only; I am not a legal expert, so please review the respective licenses of any third-party tools or libraries if you plan to reuse or distribute them.
