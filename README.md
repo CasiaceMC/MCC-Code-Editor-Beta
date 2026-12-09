@@ -1,6 +1,6 @@
 # MCC Code Editor (Beta)
 
-A web-based code editor and Progressive Web App (PWA) for editing code and Minecraft Bedrock add-on files (such as entities, blocks, and attachables), hosted on GitHub Pages.
+A web-based code editor and Progressive Web App (PWA) for editing code and Minecraft Bedrock add-on files.
 
 ## Note Before Use!
 
