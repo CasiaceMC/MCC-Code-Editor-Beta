@@ -10,8 +10,13 @@ You are free to use and modify my code in your own projects, just remember to gi
 
 ## Credits & Acknowledgments
 
-* **Monaco Editor:** Built with [Monaco Editor](https://github.com/microsoft/monaco-editor) by Microsoft (MIT License). See `root/assets/monaco/` for its license and `ThirdPartyNotices.txt`.
-* **Minecraft Script API Type Definitions (`.d.ts`):** Uses TypeScript declaration files for `@minecraft/server` and `@minecraft/server-ui` fetched via [jsDelivr](https://www.jsdelivr.com/) (initially referenced `@minecraft/server@2.12.0` and `@minecraft/server-ui@2.4.0`).
+* **Monaco Editor:** Built with [Monaco Editor](https://github.com/microsoft/monaco-editor) by Microsoft (MIT License). See `/assets/monaco/` for its license and `ThirdPartyNotices.txt`.
+* 
+* **Minecraft Script API Type Definitions (`.d.ts`):** Uses TypeScript declaration files for `@minecraft/server` and `@minecraft/server-ui` fetched via [jsDelivr](https://www.jsdelivr.com/)
+  initially referenced:
+  `@minecraft/server@2.12.0`
+  `@minecraft/server-ui@2.4.0`
+  
 * **Minecraft Bedrock JSON Schemas:** Uses JSON schemas from [Blockception's Minecraft Bedrock JSON Schemas](https://github.com/Blockception/Minecraft-bedrock-json-schemas) for Minecraft Bedrock add-on formats.
 
 ## Disclaimer
