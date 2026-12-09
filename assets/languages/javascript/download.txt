@@ -1,9 +1,0 @@
-
-
-  Minecraft Server
-   https://cdn.jsdelivr.net/npm/@minecraft/server@2.10.0/index.d.ts
-
-
-
-  Minecraft Server-ui
-    https://cdn.jsdelivr.net/npm/@minecraft/server-ui@2.2.0/index.d.ts
