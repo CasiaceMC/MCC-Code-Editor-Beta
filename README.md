@@ -4,7 +4,7 @@ A web-based code editor and Progressive Web App (PWA) for editing code and Minec
 
 ## Note Before Use!
 
-Before using this app, please know that it is still in beta—and it might never leave its beta state. If you are looking for a reliable, long-term code editor, I suggest finding another one. I am not responsible for any broken or lost projects, so please use caution and make backups if you plan to use it.
+Before using this tool, please know that it is still in beta—and it might never leave its beta state. If you are looking for a reliable, long-term code editor, I suggest finding another one. I am not responsible for any broken or lost projects, so please use caution and make backups if you plan to use it.
 
 You are free to use and modify my code in your own projects, just remember to give proper credit to me as well as all the third-party tools and resources credited below.
 
