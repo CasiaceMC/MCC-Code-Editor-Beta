@@ -265,9 +265,12 @@
 
   <script>
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js');
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .catch((err) => console.error('Service worker registration failed:', err));
+    });
   }
-  </script>
+</script>
 
   <script src="assets/monaco/min/vs/loader.js"></script>
   <script src="assets/languages/javascript/jsCode-Helper.js?v=20260829"></script>
