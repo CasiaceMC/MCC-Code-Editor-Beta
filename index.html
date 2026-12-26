@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+
+  <!-- BUILT IN CONSOLE -->
+  <script src="error-console.js"></script>
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+  <title>MCC CODE EDITOR</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="main.css?v=1.3.2" />
+  <style>
+    html,
+    body {
+      background: #14161A;
+      margin: 0;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="toolbar">
+    <button class="toolbar-btn-wide" id="btn-files" title="Files"><span class="icon i-files"></span></button>
+    <div style="flex:1;"></div>
+    <button class="toolbar-btn-wide" id="btn-diagnose" title="Run Diagnostics"><span class="icon i-diagnose"></span></button>
+    <button class="toolbar-btn-wide" id="btn-find" title="Find"><span class="icon i-find"></span></button>
+    <button class="toolbar-btn-wide" id="btn-undo" title="Undo" disabled><span class="icon i-undo"></span></button>
+    <button class="toolbar-btn-wide" id="btn-redo" title="Redo" disabled><span class="icon i-redo"></span></button>
+  </div>
+
+  <!-- Current file indicator -->
+  <div id="current-file-bar">
+    <span class="current-file-type hidden" id="current-file-type"></span><span class="current-file-dot hidden"
+      id="current-file-dot">&bull;</span>
+    <span id="current-file-name">No File</span>
+    <div id="error-indicator" title="No errors"><span class="icon i-bug"></span></div>
+  </div>
+
+  <!-- Find / Replace dropdown -->
+  <div id="find-dropdown">
+    <div class="find-row">
+      <input type="search" id="find-input" name="find-query" class="find-field" placeholder="Find" autocomplete="off"
+        autocorrect="off" autocapitalize="off" spellcheck="false">
+    </div>
+    <div class="find-row">
+      <input type="search" id="replace-input" name="replace-query" class="find-field" placeholder="Replace"
+        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      <button class="find-replace-btn" id="btn-replace" title="Replace">-</button>
+    </div>
+  </div>
+
+  <!-- Diagnostics results panel — opens as a ~50%-height dropdown from the
+       top (same pattern as find-dropdown), read-only: tapping a result
+       does not jump to it, and tapping the empty strip below the panel
+       just closes it without focusing the editor. -->
+  <div id="diagnostics-overlay"></div>
+  <div id="diagnostics-panel">
+    <div id="diagnostics-panel-header">
+      <span class="icon i-diagnose"></span>
+      <span id="diagnostics-panel-title">Diagnostics</span>
+      <span id="diagnostics-panel-filename"></span>
+    </div>
+    <div id="diagnostics-list">
+      <div id="diagnostics-empty-state">No issues found</div>
+    </div>
+  </div>
+
+  <!-- Find matches floating bubble -->
+  <div id="find-bubble">
+    <div id="find-bubble-arrow"></div>
+    <div id="find-bubble-inner">
+      <div class="find-bubble-top">
+        <span class="find-bubble-label">Matches</span>
+        <span class="find-bubble-close" id="find-bubble-close" title="Close">✕</span>
+      </div>
+      <div class="find-bubble-nav">
+        <span class="find-bubble-counter" id="find-bubble-counter">0/0</span>
+        <div style="flex:1;"></div>
+        <button class="find-nav-btn" id="find-nav-prev" title="Previous match">‹</button>
+        <button class="find-nav-btn" id="find-nav-next" title="Next match">›</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error bubble -->
+  <div id="error-bubble">
+    <!-- Arrow element (plain, no glow, behind panel) -->
+    <div id="error-bubble-arrow"></div>
+    <div id="error-bubble-inner">
+      <div class="error-bubble-top">
+        <div class="error-bubble-message" id="error-bubble-message"></div>
+        <span class="error-bubble-close" id="error-bubble-close">✕</span>
+      </div>
+      <div class="error-bubble-location" id="error-bubble-location"></div>
+      <div class="error-bubble-nav" id="error-bubble-nav" style="display:none;">
+        <div style="flex:1;"></div>
+        <span class="error-bubble-counter" id="error-bubble-counter"></span>
+        <button class="error-nav-btn" id="error-nav-prev" title="Previous error">‹</button>
+        <button class="error-nav-btn" id="error-nav-next" title="Next error">›</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Magnification panel — shows zoomed selected text while dragging handles -->
+  <div id="magnify-bubble">
+    <div id="magnify-bubble-arrow"></div>
+    <div id="magnify-bubble-inner">
+      <span id="magnify-bubble-text"></span>
+    </div>
+  </div>
+
+  <!-- Custom touch text-selection handles (mobile long-press + drag) -->
+  <div id="selection-handle-start" class="selection-handle">
+    <div class="selection-handle-stem"></div>
+    <div class="selection-handle-knob"></div>
+  </div>
+  <div id="selection-handle-end" class="selection-handle">
+    <div class="selection-handle-stem"></div>
+    <div class="selection-handle-knob"></div>
+  </div>
+
+  <!-- Context Menu -->
+  <div id="context-menu">
+    <div id="context-menu-items">
+      <button class="context-menu-item" id="ctx-copy" title="Copy"><span class="icon i-copy"></span></button>
+      <button class="context-menu-item" id="ctx-cut" title="Cut"><span class="icon i-cut"></span></button>
+      <div class="context-menu-separator"></div>
+      <button class="context-menu-item" id="ctx-select-all" title="Select All"><span class="icon i-select-all"></span></button>
+      <button class="context-menu-item" id="ctx-select-bracket" title="Select Bracket"><span class="icon i-brackets"></span></button>
+      <div class="context-menu-separator"></div>
+      <button class="context-menu-item" id="ctx-delete-all" title="Delete"><span class="icon i-delete"></span></button>
+    </div>
+  </div>
+
+  <!-- Keyboard-docked extra keys toolbar -->
+  <div id="keyboard-toolbar">
+    <input type="search" id="goto-line" class="find-field" placeholder="Line" autocomplete="off" enterkeyhint="go">
+    <input type="search" id="goto-column" class="find-field" placeholder="Col" autocomplete="off" enterkeyhint="go">
+    <button class="find-replace-btn" id="btn-goto-clear" title="Clear">✕</button>
+    <div style="flex:1;"></div>
+    <button class="kb-toolbar-btn" id="kb-paste" title="Paste"><span class="icon i-paste"></span></button>
+    <button class="kb-toolbar-btn" id="kb-menu-btn" title="More actions"><span class="icon i-options"></span></button>
+  </div>
+
+  <!-- Keyboard toolbar dropup menu -->
+  <div id="kb-action-menu">
+    <button class="kb-menu-item" id="kb-act-format"><span class="icon i-format"></span>Format</button>
+    <button class="kb-menu-item" id="kb-act-comment"><span class="icon i-comment"></span>Comment</button>
+    <button class="kb-menu-item" id="kb-act-duplicate"><span class="icon i-dup"></span>Duplicate Line</button>
+    <button class="kb-menu-item" id="kb-act-copy-line"><span class="icon i-copy"></span>Copy Line</button>
+    <div class="file-options-sep"></div>
+    <button class="kb-menu-item danger" id="kb-act-delete-line"><span class="icon i-delete"></span>Delete Line</button>
+    <button class="kb-menu-item danger" id="kb-act-delete-selected">
+      <span class="icon i-delete"></span>
+      <span>Delete Selected</span>
+      <span class="kb-menu-warn" id="kb-delete-selected-warn">!</span>
+    </button>
+  </div>
+
+  <!-- Files panel -->
+  <div id="files-overlay"></div>
+  <div id="files-panel">
+    <div id="files-panel-content">
+      <div id="files-panel-header">
+        <button class="bare-btn" id="btn-home" title="Home"><span class="icon i-home"></span></button>
+        <span class="icon i-files"></span>
+        <span id="files-panel-title">Files</span>
+      </div>
+
+      <div id="project-name-bar">
+        <div id="project-name-info">
+          <span id="export-count">Exports: 0</span>
+          <input type="text" id="project-name-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+        </div>
+        <div id="project-actions">
+          <div class="project-row">
+            <button class="bare-btn" id="btn-test-export" title="Export"><span class="icon i-export"></span></button>
+            <button class="bare-btn" id="btn-panel-more" title="More options"><span class="icon i-options"></span></button>
+            <button class="bare-btn" id="btn-select-more" title="More" style="display:none;"><span class="icon i-options"></span></button>
+          </div>
+          <div class="project-row indicators">
+            <span class="indicator-slot"><span class="icon i-bug error-badge" id="project-error" style="display:none;"></span></span>
+            <span class="indicator-slot"><span class="icon i-changed changed-badge" id="project-changed" style="display:none;"></span></span>
+          </div>
+        </div>
+      </div>
+
+      <input type="file" id="folder-import-input" webkitdirectory directory multiple class="visually-hidden">
+      <input type="file" id="file-import-input" multiple class="visually-hidden">
+      <div id="files-list"></div>
+    </div>
+  </div>
+
+  <!-- Files panel "more" dropdown (top-right three-dot button) -->
+  <div id="panel-more-scrim"></div>
+  <div id="panel-more-menu">
+    <button class="file-options-item" id="pm-new-file"><span class="icon i-new-file"></span>New File</button>
+    <button class="file-options-item" id="pm-new-folder"><span class="icon i-new-folder"></span>New Folder</button>
+    <div class="file-options-sep"></div>
+    <button class="file-options-item" id="pm-import"><span class="icon i-up-folder"></span>Import Folder</button>
+    <button class="file-options-item" id="pm-import-file"><span class="icon i-up-file"></span>Import File</button>
+    <div class="file-options-sep"></div>
+    <button class="file-options-item danger" id="pm-delete-all"><span class="icon i-trash"></span>Delete All</button>
+    <div class="file-options-sep"></div>
+    <button class="file-options-item" id="pm-paste" style="display:none;"><span class="icon i-paste"></span>Paste</button>
+    <button class="file-options-item" id="pm-undo"><span class="icon i-undo"></span>Undo</button>
+    <button class="file-options-item" id="pm-redo"><span class="icon i-redo"></span>Redo</button>
+    <button class="file-options-item" id="pm-reset-count"><span class="icon i-reset"></span>Reset Export Count</button>
+  </div>
+
+  <div id="export-menu-scrim"></div>
+  <div id="export-menu">
+    <button class="file-options-item" id="ex-world"><span class="icon i-export"></span>Export World</button>
+    <button class="file-options-item" id="ex-pack"><span class="icon i-export"></span>Export Pack</button>
+  </div>
+
+  <div id="select-mode-scrim"></div>
+  <div id="select-mode-menu">
+    <button class="file-options-item" id="sm-cancel">Cancel</button>
+    <div class="file-options-sep"></div>
+    <button class="file-options-item" id="sm-copy"><span class="icon i-copy-files"></span>Copy</button>
+    <button class="file-options-item" id="sm-cut"><span class="icon i-cut"></span>Cut</button>
+    <button class="file-options-item" id="sm-download"><span class="icon i-save"></span>Download</button>
+    <div class="file-options-sep"></div>
+    <button class="file-options-item danger" id="sm-delete"><span class="icon i-trash"></span>Delete</button>
+  </div>
+
+  <div id="home-view">
+    <div id="home-header">
+      <span>Home</span>
+      <button class="bare-btn" id="btn-home-close">✕</button>
+    </div>
+    <button class="footer-btn" id="btn-settings" title="Settings"><span class="icon i-settings"></span>Settings<span id="settings-dot">Install APIs</span></button>
+  </div>
+
+  <div id="editor-container"></div>
+
+  <!-- Per-file/folder options dropdown -->
+  <div id="file-options-scrim"></div>
+  <div id="file-options-menu">
+    <div id="file-options-filename"></div>
+    <div class="file-options-sep" id="fo-sep-new"></div>
+    <button class="file-options-item" id="fo-new-file" style="display:none;"><span class="icon i-new-file"></span>New File</button>
+    <button class="file-options-item" id="fo-new-folder" style="display:none;"><span class="icon i-new-folder"></span>New Folder</button>
+    <div class="file-options-sep"></div>
+    <button class="file-options-item" id="fo-import-folder" style="display:none;"><span class="icon i-up-folder"></span>Import Folder</button>
+    <button class="file-options-item" id="fo-import-file" style="display:none;"><span class="icon i-up-file"></span>Import File</button>
+    <button class="file-options-item" id="fo-set-default" style="display:none;">Set as Default<span class="icon after i-export"></span></button>
+    <div class="file-options-sep"></div>
+    <button class="file-options-item danger" id="fo-delete"><span class="icon i-trash"></span>Delete</button>
+    <div class="file-options-sep"></div>
+    <button class="file-options-item" id="fo-paste" style="display:none;"><span class="icon i-paste"></span>Paste</button>
+    <button class="file-options-item" id="fo-copy"><span class="icon i-copy-files"></span>Copy</button>
+    <button class="file-options-item" id="fo-cut"><span class="icon i-cut"></span>Cut</button>
+    <button class="file-options-item" id="fo-download"><span class="icon i-save"></span>Download</button>
+    <button class="file-options-item" id="fo-copy-dir"><span class="icon i-copy"></span>Copy Directory</button>
+    <div class="file-options-sep"></div>
+    <button class="file-options-item" id="fo-rename"><span class="icon i-pencil"></span>Rename</button>
+  </div>
+
+  <!-- Generic confirm dialog: delete warnings, replace-conflict prompts -->
+  <div id="confirm-overlay"></div>
+  <div id="confirm-dialog">
+    <div id="confirm-title"></div>
+    <div id="confirm-message"></div>
+    <div id="confirm-actions">
+      <button id="confirm-cancel-btn">Cancel</button>
+      <button id="confirm-ok-btn">Confirm</button>
+    </div>
+  </div>
+
+  <!-- Rename dialog -->
+  <div id="rename-overlay"></div>
+  <div id="rename-dialog">
+    <div id="rename-dialog-header">
+      <div id="rename-title">Rename File</div>
+      <button id="rename-close-btn" title="Close">&times;</button>
+    </div>
+    <input type="text" id="rename-input" name="rename-filename" class="find-field" autocomplete="off" autocorrect="off"
+      autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')">
+    <div id="rename-actions">
+      <button id="rename-ok-btn">Rename</button>
+    </div>
+  </div>
+
+  <!-- Settings panel -->
+  <div id="settings-panel">
+    <div id="settings-panel-header">
+      <span id="settings-panel-title">Settings</span>
+      <button class="toolbar-btn-wide" id="btn-settings-close" title="Close">Close</button>
+    </div>
+    <div id="settings-body">
+      <div class="settings-section-title">Minecraft API</div>
+      <div class="settings-warning" id="settings-warning"></div>
+
+      <div class="settings-row" id="row-server">
+        <div class="settings-row-main">
+          <div class="settings-row-name">@minecraft/server</div>
+          <div class="settings-row-meta">
+            <span class="settings-row-version" id="ver-server">No Install API</span>
+            <span class="settings-new" id="new-server">New</span>
+            <a class="settings-link" id="link-server" href="#" target="_blank" rel="noopener">Check it out</a>
+          </div>
+          <div class="settings-row-note" id="note-server"></div>
+        </div>
+        <div class="settings-row-actions">
+          <button class="settings-btn" id="btn-revert-server">Revert</button>
+          <button class="settings-btn primary" id="btn-update-server">Update</button>
+        </div>
+      </div>
+
+      <div class="settings-row" id="row-server-ui">
+        <div class="settings-row-main">
+          <div class="settings-row-name">@minecraft/server-ui</div>
+          <div class="settings-row-meta">
+            <span class="settings-row-version" id="ver-server-ui">No Install API</span>
+            <span class="settings-new" id="new-server-ui">New</span>
+            <a class="settings-link" id="link-server-ui" href="#" target="_blank" rel="noopener">Check it out</a>
+          </div>
+          <div class="settings-row-note" id="note-server-ui"></div>
+        </div>
+        <div class="settings-row-actions">
+          <button class="settings-btn" id="btn-revert-server-ui">Revert</button>
+          <button class="settings-btn primary" id="btn-update-server-ui">Update</button>
+        </div>
+      </div>
+
+      <div class="settings-section-title">Schemas</div>
+
+      <div class="settings-row" id="row-schemas">
+        <div class="settings-row-main">
+          <div class="settings-row-name">Blockception schemas</div>
+          <div class="settings-row-meta">
+            <span class="settings-row-version" id="ver-schemas">No Install API</span>
+            <span class="settings-new" id="new-schemas">New</span>
+            <a class="settings-link" id="link-schemas" href="#" target="_blank" rel="noopener">Check it out</a>
+          </div>
+          <div class="settings-row-note" id="note-schemas"></div>
+        </div>
+        <div class="settings-row-actions">
+          <button class="settings-btn" id="btn-revert-schemas">Revert</button>
+          <button class="settings-btn primary" id="btn-update-schemas">Update</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="settings-monaco-notice">
+      <span id="monaco-notice-text"></span>
+      <span class="settings-new visible" id="monaco-notice-new">New</span>
+      <a class="settings-link visible" id="monaco-notice-link" href="#" target="_blank" rel="noopener">Check it out</a>
+    </div>
+  </div>
+
+  <!-- Shown over the editor whenever no file is currently loaded -->
+  <div id="no-file-state">
+    <div id="no-file-icon">&lt;/&gt;</div>
+    <div id="no-file-text">No File</div>
+  </div>
+
+  <div id="loading-overlay">
+    <div id="loading-spinner"></div>
+    <span id="loading-text">Loading editor…</span>
+  </div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .catch((err) => console.error('Service worker registration failed:', err));
+      });
+    }
+  </script>
+
+  <script src="assets/monaco/min/vs/loader.js"></script>
+  <script src="assets/language-helpers/jsCode-Helper.js?v=1.0.0"></script>
+  <script src="assets/language-helpers/jsonCode-Helper.js?v=1.0.0"></script>
+  <script src="assets/language-helpers/txt-Helper.js?v=1.0.0"></script>
+  <script src="storage.js?v=1.0.0"></script>
+  <script src="assets/world-archiver/world-Archiver.js?v=1.3.0"></script>
+
+  <!-- Editor-side modules — each attaches itself to window and exposes an
+       init(monacoInstance, editorInstance) entry point that main.js's
+       boot() calls once the editor exists. All must load before main.js. -->
+  <script src="assets/editor-overlays.js?v=1.0.0"></script>
+  <script src="assets/touch-input.js?v=1.0.0"></script>
+  <script src="assets/keyboard-toolbar.js?v=1.1.0"></script>
+  <script src="assets/files-panel.js?v=1.3.3"></script>
+  <script src="assets/settings-panel.js?v=1.0.0"></script>
+
+  <script src="main.js?v=1.2.1"></script>
+
+</body>
+
+</html>
